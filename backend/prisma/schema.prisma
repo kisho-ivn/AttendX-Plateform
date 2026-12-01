@@ -1,0 +1,149 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  VOLUNTEER
+}
+
+enum ProjectStage {
+  IDEA
+  DESIGN
+  DEVELOPMENT
+  TESTING
+  COMPLETED
+}
+
+enum SessionType {
+  FIRST
+  SECOND
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+
+enum CheckinSource {
+  QR
+  ADMIN
+}
+
+enum ActorType {
+  TEAM
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(ADMIN)
+  createdAt    DateTime @default(now())
+}
+
+model Team {
+  id                String       @id @default(cuid())
+  name              String       @unique
+  projectTitle      String
+  track             String?
+  abstract          String?
+  productDetails    String?
+  currentStage      ProjectStage @default(IDEA)
+  isFullyBuilt      Boolean      @default(false)
+  completionPercent Int          @default(0)
+  progressNote      String?
+  demoUrl           String?
+  repoUrl           String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  members     TeamMember[]
+  checkins    TeamCheckin[]
+  attendances Attendance[]
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  teamId    String
+  name      String
+  phone     String   @unique
+  regNo     String?
+  isLeader  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  team        Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  attendances Attendance[]
+
+  @@index([teamId])
+}
+
+model AttendanceSession {
+  id        String      @id @default(cuid())
+  name      String
+  type      SessionType
+  date      DateTime    @db.Date
+  startsAt  DateTime?
+  endsAt    DateTime?
+  token     String      @unique
+  isActive  Boolean     @default(true)
+  createdAt DateTime    @default(now())
+
+  checkins    TeamCheckin[]
+  attendances Attendance[]
+}
+
+model TeamCheckin {
+  id               String        @id @default(cuid())
+  sessionId        String
+  teamId           String
+  submittedByPhone String?
+  source           CheckinSource @default(QR)
+  submittedAt      DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  session AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  team    Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, teamId])
+  @@index([teamId])
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  sessionId String
+  teamId    String
+  memberId  String
+  status    AttendanceStatus
+  markedAt  DateTime         @default(now())
+
+  session AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  team    Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  member  TeamMember        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, memberId])
+  @@index([sessionId])
+  @@index([teamId])
+}
+
+model AuditLog {
+  id        String    @id @default(cuid())
+  actorType ActorType
+  actorId   String
+  action    String
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime  @default(now())
+
+  @@index([entity, entityId])
+}
