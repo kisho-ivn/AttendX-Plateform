@@ -6,17 +6,23 @@ import { prisma } from "./lib/prisma";
 
 const app = createApp();
 const server = http.createServer(app);
+
 initSocket(server);
 
-server.listen(config.port, "0.0.0.0", () => {
-  console.log(`AttendX API running on http://localhost:${config.port}`);
-  console.log(`Health check: http://localhost:${config.port}/api/health`);
-});
+if (!process.env.VERCEL) {
+  server.listen(config.port, "0.0.0.0", () => {
+    console.log(`AttendX API running on http://localhost:${config.port}`);
+    console.log(`Health check: http://localhost:${config.port}/api/health`);
+  });
 
-async function shutdown() {
-  server.close();
-  await prisma.$disconnect();
-  process.exit(0);
+  async function shutdown() {
+    server.close();
+    await prisma.$disconnect();
+    process.exit(0);
+  }
+
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+
+export default server;
